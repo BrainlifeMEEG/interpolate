@@ -1,4 +1,4 @@
-<h1 align="center">Interpolate bad channels</h1>
+<h1 align="center">Interpolate Bad Channels in Epoched MEG/EEG Data</h1>
 
 <p align="center">
   Interpolates the channels marked as bad in epoched MEG/EEG data with MNE-Python Epochs.interpolate_bads.
@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/brainlife/abcd-spec"><img src="https://img.shields.io/badge/ABCD_Spec-v1.1-green.svg" alt="ABCD Spec v1.1"></a>
   <a href="https://doi.org/10.25663/brainlife.app.741"><img src="https://img.shields.io/badge/Brainlife-brainlife.app.741-blue.svg" alt="Run on brainlife.io"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-see_LICENSE-lightgrey.svg" alt="License"></a>
+  <a href="license.txt"><img src="https://img.shields.io/badge/License-AGPL--3.0-lightgrey.svg" alt="License"></a>
 </p>
 
 ## At a glance
@@ -16,7 +16,7 @@
 
 > **Interpolates the channels marked as bad in epoched MEG/EEG data with MNE-Python Epochs.interpolate_bads.**
 
-Reads MNE epochs, spatially interpolates every channel listed in info['bads'] and saves the epochs. Use it after marking bad channels to restore a full channel set before averaging or source analysis. The bads parameter is not read by the code; only channels already marked bad in the input are interpolated.
+Reads MNE epochs from the `epo` input, spatially interpolates every channel listed in `info['bads']` with `epochs.interpolate_bads()` and saves the epochs, so that a full channel set is restored before averaging or source analysis. Only channels already marked bad in the input are interpolated; the App does not mark any channel itself. It writes a `product.json` message naming the interpolated channels.
 
 | | |
 |---|---|
@@ -30,22 +30,13 @@ Reads MNE epochs, spatially interpolates every channel listed in info['bads'] an
 
 | Input | Datatype | Required | Description |
 |---|---|---|---|
-| `fif01` | `neuro/meeg/mne/epochs` | yes | Epoched MEG/EEG data (meg-epo.fif) with bad channels marked in info['bads']. Channel positions are needed for spatial interpolation. |
+| `epo` | `neuro/meeg/mne/epochs` | yes | Epoched MEG/EEG data (`.fif`) with the bad channels marked in `info['bads']`. Channel positions are needed for spatial interpolation. |
 
 #### Outputs
 
 | Output | Datatype | Description |
 |---|---|---|
-| `out_dir` | `neuro/meeg/mne/epochs` | The input epochs with bad channels interpolated (meg-epo.fif). |
-
-<details>
-<summary><b>Parameters</b> (1)</summary>
-
-| Parameter | Type | Default | Description |
-|---|---|---|---|
-| `bads` | string |  | Not read by the code; mark bad channels in the input data instead. |
-
-</details>
+| `out_dir` | `neuro/meeg/mne/epochs` | The input epochs with bad channels interpolated (`meg-epo.fif`). |
 
 <!-- brainlife-app:end -->
 
@@ -53,43 +44,47 @@ Reads MNE epochs, spatially interpolates every channel listed in info['bads'] an
 
 ### On brainlife.io
 
-Open the App at [doi.org/10.25663/brainlife.app.741](https://doi.org/10.25663/brainlife.app.741), choose `neuro/meeg/mne/epochs` from your project, set the parameters and press **Execute**. The results are saved to your project as `neuro/meeg/mne/epochs`.
+Open the App at [doi.org/10.25663/brainlife.app.741](https://doi.org/10.25663/brainlife.app.741), choose the epoched data (`neuro/meeg/mne/epochs`, with its bad channels marked in `info['bads']`) as the `epo` input and press **Execute**. The interpolated epochs are saved to your project as `neuro/meeg/mne/epochs`, and the interpolation summary appears as the task's `product.json` message.
 
 ### Locally
 
-You need [Singularity/Apptainer](https://apptainer.org/) (the App runs in `brainlifemeeg/mne:1.12.1`), [`jq`](https://jqlang.github.io/jq/).
+You need [Singularity/Apptainer](https://apptainer.org/); the App runs in the `brainlifemeeg/mne:1.12.1` image.
 
-1. Clone this repository.
-2. Create `config.json` with the paths to your inputs and the parameters:
+1. Clone this repository with its submodules:
+
+   ```bash
+   git clone --recurse-submodules --branch v1.0 https://github.com/BrainlifeMEEG/interpolate.git
+   cd interpolate
+   ```
+
+2. Create `config.json` with the path to your epoched data:
 
    ```json
    {
-       "epo": "/path/to/fif01/epo",
-       "bads": ""
+       "epo": "/path/to/sub-01_task-example_epo.fif"
    }
    ```
 
-3. Run `./main`.
+3. Run `./main`. The interpolated epochs are written to `out_dir/meg-epo.fif` and the summary to `product.json`.
 
 ## Configuration Parameters
 
-This app reads no configuration parameters beyond its input file (see Inputs above).
+| key | type | default | description |
+|---|---|---|---|
+| `epo` | string | required | Path to the input epochs `.fif` file (set from the `epo` input on brainlife.io). If it is missing, the App writes a warning to `product.json` and exits. |
 
-## Local Testing
+The App has no processing parameters: the channels to interpolate are exactly those already marked bad in the input epochs. The brainlife.io registration also declares an optional `bads` parameter, but the code does not read it; mark additional bad channels in the data before running this App.
 
-```bash
-git clone <this-repo>
-cd interpolate
-# edit config.json with the path to your own epoched .fif file
-./main
-```
+## Technical Details
+
+The input is read with `mne.read_epochs`. `epochs.interpolate_bads()` then spatially interpolates the channels in `info['bads']` using the method available for their channel type (e.g. spherical spline for EEG). The result is saved as `out_dir/meg-epo.fif`. If no channel is marked bad, the epochs are saved unchanged and `product.json` reports that there was nothing to interpolate; otherwise it reports the number and names of the interpolated channels.
 
 ## Citing
 
 If you use this App, please cite it, the software it builds on and brainlife.io:
 
-- Interpolate bad channels. brainlife.io App. [doi:10.25663/brainlife.app.741](https://doi.org/10.25663/brainlife.app.741)
-- Gramfort et al. MEG and EEG data analysis with MNE-Python. *Frontiers in Neuroscience* 7 (2013). [doi:10.3389/fnins.2013.00267](https://doi.org/10.3389/fnins.2013.00267)
+- Interpolate Bad Channels in Epoched MEG/EEG Data. brainlife.io App. [doi:10.25663/brainlife.app.741](https://doi.org/10.25663/brainlife.app.741)
+- Gramfort A, et al. MEG and EEG data analysis with MNE-Python. Front Neurosci 7(267):1-13 (2013). [doi:10.3389/fnins.2013.00267](https://doi.org/10.3389/fnins.2013.00267)
 - Hayashi S, Caron BA, Heinsfeld AS, et al. brainlife.io: a decentralized and open-source cloud platform to support neuroscience research. *Nature Methods* 21:809–813 (2024). [doi:10.1038/s41592-024-02237-2](https://doi.org/10.1038/s41592-024-02237-2)
 - Avesani P, McPherson B, Hayashi S, et al. The open diffusion data derivatives, brain data upcycling via integrated publishing of derivatives and reproducible open cloud services. *Scientific Data* 6:69 (2019). [doi:10.1038/s41597-019-0073-y](https://doi.org/10.1038/s41597-019-0073-y)
 
@@ -114,9 +109,10 @@ If you use this App, please cite it, the software it builds on and brainlife.io:
 [![NSF-IIS-1912270](https://img.shields.io/badge/NSF_IIS-1912270-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1912270)
 [![NSF-IIS-2148700](https://img.shields.io/badge/NSF_IIS-2148700-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=2148700)
 [![NSF-OAC-1916518](https://img.shields.io/badge/NSF_OAC-1916518-blue.svg)](https://www.nsf.gov/awardsearch/showAward?AWD_ID=1916518)
+[![ANR-20-NEUC-0004](https://img.shields.io/badge/ANR-20--NEUC--0004-orange.svg)](https://anr.fr/Project-ANR-20-NEUC-0004/)
 
-<sub>brainlife.io, which runs this App, is publicly funded by Wellcome, the U.S. National Institutes of Health and the U.S. National Science Foundation; acknowledging that support helps keep it running.</sub>
+<sub>brainlife.io, which runs this App, is publicly funded by Wellcome, the U.S. National Institutes of Health and the U.S. National Science Foundation; acknowledging that support helps keep it running. These Apps were also supported by the French Agence Nationale de la Recherche (ANR-20-NEUC-0004).</sub>
 
 ## License
 
-See [LICENSE](LICENSE).
+Copyright (c) 2026 MEEG Brainlife team. Licensed under AGPL-3.0, see [license.txt](license.txt).
